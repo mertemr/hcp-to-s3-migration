@@ -1,0 +1,51 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [],
+  "enabledManagers": ["terraform", "github-actions", "custom.regex"],
+  "automerge": false,
+  "platformAutomerge": false,
+  "dependencyDashboard": true,
+  "dependencyDashboardApproval": true,
+  "labels": ["supply-chain"],
+  "lockFileMaintenance": { "enabled": false },
+  "github-actions": {
+    "managerFilePatterns": ["/(^|/)examples/github-actions/[^/]+\\.ya?ml$/"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Terraform CLI version pinned in .terraform-version (read by scripts/install-terraform.sh)",
+      "managerFilePatterns": ["/(^|/)\\.terraform-version$/"],
+      "matchStrings": ["^(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s*$"],
+      "depNameTemplate": "hashicorp/terraform",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Terraform CLI: required_version constraints and .terraform-version",
+      "matchManagers": ["terraform", "custom.regex"],
+      "matchDepNames": ["hashicorp/terraform"],
+      "automerge": false,
+      "dependencyDashboardApproval": true,
+      "addLabels": ["terraform"]
+    },
+    {
+      "description": "Providers: the PR must show the .terraform.lock.hcl change for review",
+      "matchDatasources": ["terraform-provider"],
+      "matchManagers": ["terraform"],
+      "automerge": false,
+      "dependencyDashboardApproval": true,
+      "addLabels": ["terraform-provider"]
+    },
+    {
+      "description": "GitHub Actions stay pinned to a commit digest",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true,
+      "automerge": false,
+      "dependencyDashboardApproval": true,
+      "addLabels": ["github-actions"]
+    }
+  ]
+}

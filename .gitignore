@@ -1,0 +1,25 @@
+# Terraform
+.terraform/
+.terraform-*/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+.terraformrc-mirror
+recovery.auto.tfvars.json
+examples/generate-config/generated.tf
+
+# Local demo state and mirrors
+.hcp-sim/
+.mirror/
+
+# Secrets
+.env
+
+# Cached release artifacts for tests/supply_chain_install.sh
+tests/.cache/
+.bin/
+
+# Temporary backend override written by scripts/bootstrap.sh and scripts/simulate-hcp.sh
+_backend_override.tf
+.private-denylist

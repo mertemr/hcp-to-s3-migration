@@ -1,0 +1,15 @@
+# Floci, the local AWS emulator used by make up and the CI e2e job.
+# Pinned by tag and digest: bump deliberately.
+name: hcp-to-s3-migration
+
+services:
+  floci:
+    image: floci/floci:2.6.0@sha256:8e4febf54c41f18b68d7970e81143fea68ed5f50c54688fae0f23a122587a7b5
+    container_name: hcps3-floci
+    ports:
+      - "127.0.0.1:4576:4566"   # AWS APIs
+    environment:
+      # Policy evaluation is opt-in in Floci. With it on, the tests can assert that IAM
+      # policies deny, not only that resources exist.
+      FLOCI_SERVICES_IAM_ENFORCEMENT_ENABLED: "true"
+    # The image ships its own HEALTHCHECK; `docker compose up --wait` uses it.
