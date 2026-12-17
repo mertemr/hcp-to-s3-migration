@@ -1,0 +1,9 @@
+# Copy to envs/aws/dev.s3.tfbackend and adjust. Real AWS: no endpoint overrides.
+# The state key is passed separately by scripts/tf.sh (<stack>/<env>/terraform.tfstate), because
+# one env file is shared by every stack in the environment.
+bucket       = "your-org-tfstate"
+region       = "eu-central-1"
+use_lockfile = true
+encrypt      = true
+# The alias bootstrap created: alias/hcps3-tfstate-<environment in envs/aws/bootstrap.tfvars>.
+kms_key_id   = "alias/hcps3-tfstate-shared"

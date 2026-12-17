@@ -1,0 +1,18 @@
+# Backend settings shared by every stack in the "dev" environment (network, app).
+# The state key is NOT set here: one env file serves several stacks, and a backend file cannot vary
+# a key per stack. scripts/tf.sh adds -backend-config=key=<stack>/<env>/terraform.tfstate on init.
+bucket       = "hcps3-tfstate-local"
+region       = "eu-central-1"
+use_lockfile = true
+encrypt      = true
+kms_key_id   = "alias/hcps3-tfstate-local"
+
+# Floci emulator only. Remove these lines for real AWS (see envs/aws/dev.s3.tfbackend.example).
+use_path_style              = true
+skip_credentials_validation = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+skip_region_validation      = true
+endpoints = {
+  s3 = "http://127.0.0.1:4576"
+}

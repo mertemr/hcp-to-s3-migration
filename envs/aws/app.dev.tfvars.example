@@ -1,0 +1,7 @@
+# Copy to envs/aws/app.dev.tfvars and commit it (no secrets belong here). Real AWS: no aws_endpoint.
+# Without a committed file the example workflow writes environment, region and state_bucket itself.
+environment  = "dev"
+region       = "eu-central-1"
+state_bucket = "your-org-tfstate" # the state bucket from envs/aws/dev.s3.tfbackend; required, no default
+# Set when the apply role may create roles only under a boundary (migration guide, "IAM writes in an apply role"):
+# permissions_boundary_arn = "arn:aws:iam::111122223333:policy/hcps3-dev-app-boundary"

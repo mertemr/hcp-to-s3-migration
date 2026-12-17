@@ -1,0 +1,5 @@
+# Copy to envs/aws/network.dev.tfvars and commit it (no secrets belong here). Real AWS: no aws_endpoint.
+# Without a committed file the example workflow writes environment and region itself.
+environment = "dev"
+region      = "eu-central-1"
+vpc_cidr    = "10.42.0.0/16"

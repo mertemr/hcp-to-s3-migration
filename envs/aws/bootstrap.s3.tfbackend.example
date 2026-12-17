@@ -1,0 +1,8 @@
+# Copy to envs/aws/bootstrap.s3.tfbackend and adjust. Real AWS: no endpoint overrides.
+bucket       = "your-org-tfstate"
+key          = "bootstrap/terraform.tfstate"
+region       = "eu-central-1"
+use_lockfile = true
+encrypt      = true
+# The alias bootstrap created: alias/hcps3-tfstate-<environment in envs/aws/bootstrap.tfvars>.
+kms_key_id   = "alias/hcps3-tfstate-shared"
