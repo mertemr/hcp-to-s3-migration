@@ -38,7 +38,7 @@ This repository claims nothing beyond the bulletin. Read it for anything newer t
 | `tests/` | Bash tests, one file per capability, run by `make test` |
 | `docs/migration-guide.md` | Paths A and B, concept mapping, rollback, audit, CI, return to HCP |
 | `docs/post-incident.md` | Token, credential and log checklist with IOC queries |
-| `docs/field-notes.md` | Anonymised notes from a real migration |
+| `docs/common-pitfalls.md` | Choices that hold up and common mistakes, each with detect and fix |
 | `docs/emulator-notes.md` | What Floci does and does not do |
 
 ## Quickstart
@@ -109,10 +109,10 @@ lineage, so the copied state would lose its history. Path A therefore makes the 
 create-only PUT of the unchanged file and then runs `state push` without `-force` as a check. See
 [the guide](docs/migration-guide.md#why-the-first-write-is-not-a-plain-state-push).
 
-## Field notes
+## Common pitfalls
 
-[docs/field-notes.md](docs/field-notes.md) records the decisions and the gaps from a real migration,
-anonymised.
+[docs/common-pitfalls.md](docs/common-pitfalls.md) lists choices that hold up and common mistakes
+when many roots move at once, each with how to detect and fix it.
 
 ## License
 

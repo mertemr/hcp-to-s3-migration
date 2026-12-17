@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# field-notes: "No private identifiers". scripts/check-private-identifiers.sh must
+# common-pitfalls: "No private identifiers". scripts/check-private-identifiers.sh must
 #   1. exit 1 and print file:line (not the term) for a planted term in a tracked file of a throwaway repo,
 #      also when the term differs in case;
 #   2. exit 0 when the term is absent, and exit 0 with "no denylist, skipping" without a denylist;
