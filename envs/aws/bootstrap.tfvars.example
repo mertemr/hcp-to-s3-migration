@@ -1,0 +1,12 @@
+# Copy to envs/aws/bootstrap.tfvars and adjust; applied with `bash scripts/bootstrap.sh aws`.
+# One bucket and one KMS key serve every stack environment (dev, prod), so the environment label here
+# names the shared state store: the key alias becomes alias/hcps3-tfstate-shared, which the
+# envs/aws/*.s3.tfbackend files must name as kms_key_id. Real AWS: no aws_endpoint.
+environment                = "shared"
+region                     = "eu-central-1"
+bucket_name                = "your-org-tfstate"
+break_glass_principal_arns = ["arn:aws:iam::111122223333:role/your-break-glass-people"]
+stack_environments         = ["dev"]
+# github_repository        = "owner/repo"
+# github_oidc_provider_arn = "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com"
+# apply_policy_arns        = { network = ["arn:aws:iam::111122223333:policy/hcps3-network-apply"], app = ["arn:aws:iam::111122223333:policy/hcps3-app-apply"] }

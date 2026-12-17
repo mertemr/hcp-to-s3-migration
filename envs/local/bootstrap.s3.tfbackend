@@ -1,0 +1,16 @@
+bucket       = "hcps3-tfstate-local"
+key          = "bootstrap/terraform.tfstate"
+region       = "eu-central-1"
+use_lockfile = true
+encrypt      = true
+kms_key_id   = "alias/hcps3-tfstate-local"
+
+# Floci emulator only. Remove these lines for real AWS (see envs/aws/bootstrap.s3.tfbackend.example).
+use_path_style              = true
+skip_credentials_validation = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+skip_region_validation      = true
+endpoints = {
+  s3 = "http://127.0.0.1:4576"
+}
