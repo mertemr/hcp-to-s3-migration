@@ -1,0 +1,145 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Describe",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:Describe*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CreateVpcTagged",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateVpc"
+      ],
+      "Resource": "arn:aws:ec2:REGION:ACCOUNT_ID:vpc/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "REGION",
+          "aws:RequestTag/migration-demo:stack": "network",
+          "aws:RequestTag/migration-demo:env": "ENV"
+        }
+      }
+    },
+    {
+      "Sid": "CreateChildrenTagged",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateSubnet",
+        "ec2:CreateSecurityGroup"
+      ],
+      "Resource": [
+        "arn:aws:ec2:REGION:ACCOUNT_ID:subnet/*",
+        "arn:aws:ec2:REGION:ACCOUNT_ID:security-group/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "REGION",
+          "aws:RequestTag/migration-demo:stack": "network",
+          "aws:RequestTag/migration-demo:env": "ENV"
+        }
+      }
+    },
+    {
+      "Sid": "CreateInOwnVpc",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateSubnet",
+        "ec2:CreateSecurityGroup"
+      ],
+      "Resource": "arn:aws:ec2:REGION:ACCOUNT_ID:vpc/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "REGION",
+          "aws:ResourceTag/migration-demo:stack": "network",
+          "aws:ResourceTag/migration-demo:env": "ENV"
+        }
+      }
+    },
+    {
+      "Sid": "TagOnCreateOnly",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateTags"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "REGION"
+        },
+        "ForAnyValue:StringEquals": {
+          "ec2:CreateAction": [
+            "CreateVpc",
+            "CreateSubnet",
+            "CreateSecurityGroup",
+            "AuthorizeSecurityGroupEgress"
+          ]
+        },
+        "Null": {
+          "ec2:CreateAction": "false"
+        }
+      }
+    },
+    {
+      "Sid": "ChangeOwnResources",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:ModifyVpcAttribute",
+        "ec2:ModifySubnetAttribute",
+        "ec2:DeleteVpc",
+        "ec2:DeleteSubnet",
+        "ec2:DeleteSecurityGroup",
+        "ec2:DeleteTags"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "REGION",
+          "aws:ResourceTag/migration-demo:stack": "network",
+          "aws:ResourceTag/migration-demo:env": "ENV"
+        }
+      }
+    },
+    {
+      "Sid": "SecurityGroupRules",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:AuthorizeSecurityGroupEgress",
+        "ec2:RevokeSecurityGroupEgress",
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupIngress",
+        "ec2:UpdateSecurityGroupRuleDescriptionsEgress",
+        "ec2:ModifySecurityGroupRules"
+      ],
+      "Resource": "arn:aws:ec2:REGION:ACCOUNT_ID:security-group/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "REGION",
+          "aws:ResourceTag/migration-demo:stack": "network",
+          "aws:ResourceTag/migration-demo:env": "ENV"
+        }
+      }
+    },
+    {
+      "Sid": "SecurityGroupRuleObjects",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:AuthorizeSecurityGroupEgress",
+        "ec2:RevokeSecurityGroupEgress",
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupIngress",
+        "ec2:UpdateSecurityGroupRuleDescriptionsEgress",
+        "ec2:ModifySecurityGroupRules"
+      ],
+      "Resource": "arn:aws:ec2:REGION:ACCOUNT_ID:security-group-rule/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "REGION"
+        }
+      }
+    }
+  ]
+}

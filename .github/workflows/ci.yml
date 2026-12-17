@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Terraform comes from scripts/install-terraform.sh (GPG + SHA-256 verified), tflint from
+      # scripts/install-tflint.sh (pinned SHA-256); neither needs a third-party action.
+      - name: Install Terraform
+        run: |
+          bash scripts/install-terraform.sh
+          echo "$PWD/.bin" >> "$GITHUB_PATH"
+      - name: Install tflint
+        run: bash scripts/install-tflint.sh
+      # fmt, init -lockfile=readonly, validate, lock-file diff, tflint, lock platforms, action pins:
+      # the same script `make lint` runs.
+      - name: Lint
+        run: bash scripts/lint.sh
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      AWS_DEFAULT_OUTPUT: json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Terraform
+        run: |
+          bash scripts/install-terraform.sh
+          echo "$PWD/.bin" >> "$GITHUB_PATH"
+      # The aws CLI v2 is preinstalled on ubuntu runner images, so it is not installed here.
+      # Floci is started from compose.yaml (tag and digest pinned), the same definition `make up` uses.
+      - name: Start Floci
+        run: docker compose up -d --wait
+      - name: Run tests
+        run: make test
+      - name: Floci logs on failure
+        if: failure()
+        run: docker compose logs --no-color floci | tail -n 200
+      - name: Stop Floci
+        if: always()
+        run: docker compose down -v

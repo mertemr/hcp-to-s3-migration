@@ -1,0 +1,223 @@
+# Example deploy workflow: plan on pull requests, apply on the default branch, AWS access through
+# GitHub OIDC only. Copy this file to .github/workflows/deploy.yml in YOUR repository to use it. It
+# lives under examples/ here so it never runs in this reference repo (GitHub executes every *.yml
+# under .github/workflows).
+#
+# Setup is in docs/migration-guide.md, section "CI with GitHub OIDC". In short:
+#   - bootstrap created hcps3-plan-<stack> (read-only, trusts repo:<repo>:pull_request) and
+#     hcps3-apply-<stack> (trusts repo:<repo>:environment:<stack>-apply) per stack.
+#   - Repository variables (Settings > Secrets and variables > Actions > Variables), not secrets:
+#     role ARNs are identifiers, not credentials. No long-lived AWS keys exist anywhere.
+#       HCPS3_PLAN_ROLE_ARN_NETWORK, HCPS3_PLAN_ROLE_ARN_APP    (bootstrap output plan_role_arns)
+#       HCPS3_APPLY_ROLE_ARN_NETWORK, HCPS3_APPLY_ROLE_ARN_APP  (bootstrap output apply_role_arns)
+#       HCPS3_STATE_BUCKET, HCPS3_STATE_KMS_ALIAS               (state bucket and its KMS alias)
+#     Stack variables come from envs/aws/<stack>.<env>.tfvars when committed (no secrets in them; see
+#     the .example files), else each job writes environment, region and, for app, state_bucket.
+#     The GitHub environments network-apply and app-apply must exist, each with deployment branches
+#     limited to main (the OIDC sub of an environment job has no ref, so this is what keeps a pull
+#     request job that names the environment out) and required reviewers with self-review prevented.
+#     Reviewers approve the job before its plan exists: read the pull request's plan before merging.
+#
+# Fork pull requests: GitHub withholds id-token from workflows triggered by forks, so role assumption
+# fails there by design. That is intended; do not switch to pull_request_target to work around it.
+#
+# Plans run with -lock=false: the plan role is read-only and cannot write the .tflock object, and a
+# plan changes nothing, so it must not block (or be blocked by) a real apply. Applies take the lock.
+# Plan output is advisory; the saved plan an apply job applies is produced in that same job, after
+# the reviewers approved it (see the guide for a stricter two-job pattern).
+
+name: deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  HCPS3_ENV: dev
+  AWS_REGION: eu-central-1
+
+jobs:
+  plan-network:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Terraform
+        run: |
+          bash scripts/install-terraform.sh
+          echo "$PWD/.bin" >> "$GITHUB_PATH"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.HCPS3_PLAN_ROLE_ARN_NETWORK }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Write backend config
+        run: |
+          cat > "envs/aws/$HCPS3_ENV.s3.tfbackend" <<EOF
+          bucket       = "${{ vars.HCPS3_STATE_BUCKET }}"
+          region       = "$AWS_REGION"
+          use_lockfile = true
+          encrypt      = true
+          kms_key_id   = "${{ vars.HCPS3_STATE_KMS_ALIAS }}"
+          EOF
+      # Committed envs/aws/network.<env>.tfvars wins; otherwise write the required variables.
+      - name: Write variables
+        run: |
+          f="envs/aws/network.$HCPS3_ENV.tfvars"
+          [ -f "$f" ] || cat > "$f" <<EOF
+          environment  = "$HCPS3_ENV"
+          region       = "$AWS_REGION"
+          EOF
+      - name: Init
+        run: TARGET=aws bash scripts/tf.sh network "$HCPS3_ENV" init -lockfile=readonly
+      - name: Plan
+        run: TARGET=aws bash scripts/tf.sh network "$HCPS3_ENV" plan -lock=false
+
+  plan-app:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Terraform
+        run: |
+          bash scripts/install-terraform.sh
+          echo "$PWD/.bin" >> "$GITHUB_PATH"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.HCPS3_PLAN_ROLE_ARN_APP }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Write backend config
+        run: |
+          cat > "envs/aws/$HCPS3_ENV.s3.tfbackend" <<EOF
+          bucket       = "${{ vars.HCPS3_STATE_BUCKET }}"
+          region       = "$AWS_REGION"
+          use_lockfile = true
+          encrypt      = true
+          kms_key_id   = "${{ vars.HCPS3_STATE_KMS_ALIAS }}"
+          EOF
+      # Committed envs/aws/app.<env>.tfvars wins; otherwise write the required variables.
+      - name: Write variables
+        run: |
+          f="envs/aws/app.$HCPS3_ENV.tfvars"
+          [ -f "$f" ] || cat > "$f" <<EOF
+          environment  = "$HCPS3_ENV"
+          region       = "$AWS_REGION"
+          state_bucket = "${{ vars.HCPS3_STATE_BUCKET }}"
+          EOF
+      - name: Init
+        run: TARGET=aws bash scripts/tf.sh app "$HCPS3_ENV" init -lockfile=readonly
+      - name: Plan
+        run: TARGET=aws bash scripts/tf.sh app "$HCPS3_ENV" plan -lock=false
+
+  apply-network:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: network-apply
+    concurrency:
+      group: deploy-network
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Terraform
+        run: |
+          bash scripts/install-terraform.sh
+          echo "$PWD/.bin" >> "$GITHUB_PATH"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.HCPS3_APPLY_ROLE_ARN_NETWORK }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Write backend config
+        run: |
+          cat > "envs/aws/$HCPS3_ENV.s3.tfbackend" <<EOF
+          bucket       = "${{ vars.HCPS3_STATE_BUCKET }}"
+          region       = "$AWS_REGION"
+          use_lockfile = true
+          encrypt      = true
+          kms_key_id   = "${{ vars.HCPS3_STATE_KMS_ALIAS }}"
+          EOF
+      # Committed envs/aws/network.<env>.tfvars wins; otherwise write the required variables.
+      - name: Write variables
+        run: |
+          f="envs/aws/network.$HCPS3_ENV.tfvars"
+          [ -f "$f" ] || cat > "$f" <<EOF
+          environment  = "$HCPS3_ENV"
+          region       = "$AWS_REGION"
+          EOF
+      - name: Init
+        run: TARGET=aws bash scripts/tf.sh network "$HCPS3_ENV" init -lockfile=readonly
+      - name: Plan
+        run: TARGET=aws bash scripts/tf.sh network "$HCPS3_ENV" plan -out=tfplan
+      # A saved plan takes no -var-file, so apply runs terraform directly in the initialised stack.
+      - name: Apply
+        run: terraform -chdir=stacks/network apply -input=false tfplan
+
+  apply-app:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: apply-network
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: app-apply
+    concurrency:
+      group: deploy-app
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Terraform
+        run: |
+          bash scripts/install-terraform.sh
+          echo "$PWD/.bin" >> "$GITHUB_PATH"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.HCPS3_APPLY_ROLE_ARN_APP }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Write backend config
+        run: |
+          cat > "envs/aws/$HCPS3_ENV.s3.tfbackend" <<EOF
+          bucket       = "${{ vars.HCPS3_STATE_BUCKET }}"
+          region       = "$AWS_REGION"
+          use_lockfile = true
+          encrypt      = true
+          kms_key_id   = "${{ vars.HCPS3_STATE_KMS_ALIAS }}"
+          EOF
+      # Committed envs/aws/app.<env>.tfvars wins; otherwise write the required variables.
+      - name: Write variables
+        run: |
+          f="envs/aws/app.$HCPS3_ENV.tfvars"
+          [ -f "$f" ] || cat > "$f" <<EOF
+          environment  = "$HCPS3_ENV"
+          region       = "$AWS_REGION"
+          state_bucket = "${{ vars.HCPS3_STATE_BUCKET }}"
+          EOF
+      - name: Init
+        run: TARGET=aws bash scripts/tf.sh app "$HCPS3_ENV" init -lockfile=readonly
+      - name: Plan
+        run: TARGET=aws bash scripts/tf.sh app "$HCPS3_ENV" plan -out=tfplan
+      # A saved plan takes no -var-file, so apply runs terraform directly in the initialised stack.
+      - name: Apply
+        run: terraform -chdir=stacks/app apply -input=false tfplan
